@@ -25,6 +25,21 @@ class NotificationService {
     
   }
 
+  /// Pide permiso para mostrar notificaciones. En Android 13+ es obligatorio pedirlo en
+  /// tiempo de ejecucion: sin el, los recordatorios se programan pero nunca aparecen.
+  /// Si ya estaba concedido no muestra ningun dialogo.
+  Future<bool> requestPermission() async {
+    final android = notificationsPPlugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) return await android.requestNotificationsPermission() ?? false;
+
+    final ios = notificationsPPlugin
+        .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    if (ios != null) return await ios.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+
+    return true;
+  }
+
   Future<void> scheduleNotification({
     required String id,
     required String title,

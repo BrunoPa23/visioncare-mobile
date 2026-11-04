@@ -24,22 +24,32 @@ class NotificationsCreated extends ConsumerStatefulWidget {
   }
 
   /// Confirmacion que se anuncia cuando el backend termina de guardar el recordatorio.
-  static String announcement({required bool isError, required String medicineName}) {
+  static String announcement({
+    required bool isError,
+    required String medicineName,
+    bool notificationsDenied = false,
+  }) {
     if (isError) return 'No se pudo guardar el recordatorio. Vuelve e inténtalo otra vez.';
+    if (notificationsDenied) return '${deniedMessage(medicineName)} $enableHint';
     return 'Recordatorio creado. Te avisaremos cuando debas tomar $medicineName.';
   }
+
+  static String deniedMessage(String medicineName) =>
+      'Recordatorio de $medicineName guardado, pero las notificaciones están desactivadas.';
+  static const enableHint = 'Actívalas en los ajustes del teléfono para recibir los avisos.';
 }
 
 class _NotificationsCreatedState extends ConsumerState<NotificationsCreated> {
   bool _announced = false;
 
   // Se anuncia una sola vez, recien cuando el backend confirma (o falla), no mientras guarda
-  void _announceOnce(bool isError) {
+  void _announceOnce(bool isError, bool notificationsDenied) {
     if (_announced) return;
     _announced = true;
     final message = NotificationsCreated.announcement(
       isError: isError,
       medicineName: NotificationsCreated.medicineName(ref),
+      notificationsDenied: notificationsDenied,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) announceResult(context, ref, message);
@@ -49,7 +59,9 @@ class _NotificationsCreatedState extends ConsumerState<NotificationsCreated> {
   @override
   Widget build(BuildContext context) {
     final notificationsVM = ref.watch(notificationsViewModelProvider);
-    if (notificationsVM.isLoading != true) _announceOnce(notificationsVM.isError == true);
+    if (notificationsVM.isLoading != true) {
+      _announceOnce(notificationsVM.isError == true, notificationsVM.notificationsDenied);
+    }
 
     // Modo carga
     if (notificationsVM.isLoading == true) {
@@ -128,6 +140,13 @@ class _NotificationsCreatedState extends ConsumerState<NotificationsCreated> {
                     ],
                   ),
                 ),
+                if (notificationsVM.notificationsDenied) ...[
+                  const SizedBox(height: 24),
+                  const AppBodyText(
+                    "Las notificaciones están desactivadas. ${NotificationsCreated.enableHint}",
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 const SizedBox(height: 40),
                 SizedBox(
                   width: double.infinity,
