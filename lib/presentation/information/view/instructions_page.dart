@@ -11,6 +11,7 @@ import 'package:visioncare_app/presentation/shared/widgets/text/app_body_text.da
 import 'package:visioncare_app/presentation/shared/widgets/text/app_button_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_subtitle_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_title_text.dart';
+import 'package:visioncare_app/services/open_ai_service.dart';
 
 class InstructionsPage extends ConsumerWidget {
   const InstructionsPage({
@@ -49,12 +50,13 @@ class InstructionsPage extends ConsumerWidget {
           ),
         ),
         error: (error, stack) => Center(
-          child: AppBodyText("Error al cargar las instrucciones: $error"),
+          child: AppBodyText(informationErrorMessage(error, 'las instrucciones'), textAlign: TextAlign.center),
         ),
         data: (data) {
-          Future.microtask(() {ref.read(medicineProvider.notifier).updateInstructions(data.instructions!);}); 
+          final instructions = data.instructions ?? const <String>[];
+          Future.microtask(() {ref.read(medicineProvider.notifier).updateInstructions(instructions);});
           debugPrint("✅ Llamado API exitoso - instrucciones actualizadas");
-          return _buildInstructionsContent(context, ref, data.instructions, searchQuery, ttsVM);
+          return _buildInstructionsContent(context, ref, instructions, searchQuery, ttsVM);
           },
       ),
     );

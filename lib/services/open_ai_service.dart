@@ -9,6 +9,22 @@ final openAiServiceProvider = Provider<OpenAiService>((ref) {
   return OpenAiService(ref.watch(apiClientProvider));
 });
 
+/// Para las pantallas que muestran una lista: el resultado 'Error' de [OpenAiService]
+/// se convierte en una excepcion, para que la pantalla muestre su estado de error en vez de
+/// leer una lista que vino en null.
+Medicines requireInformation(Medicines medicine) {
+  if (medicine.name == 'Error') {
+    throw ApiException(medicine.description ?? 'No se pudo obtener información.');
+  }
+  return medicine;
+}
+
+/// Mensaje que se muestra cuando falla la carga de una seccion de informacion.
+String informationErrorMessage(Object error, String section) {
+  final reason = error is ApiException ? ' ${error.message}' : '';
+  return 'No se pudieron cargar $section.$reason';
+}
+
 class OpenAiService {
   static const path = '/vc/v1/gpt/test';
 
