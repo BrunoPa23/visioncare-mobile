@@ -27,13 +27,16 @@ void main() {
       ));
 
   test('envia la imagen como multipart con su tipo de imagen', () async {
-    final adapter = FakeAdapter((_) => const FakeResponse(200, body: {'data': 'PARACETAMOL 500 mg'}));
+    final adapter = FakeAdapter((_) => const FakeResponse(200, body: {
+          'message': 'Image scan successfully.',
+          'data': 'PARACETAMOL 500 mg',
+        }));
 
     final text = await buildService(adapter).recognizeImage(fakeImage('caja.png'));
 
     expect(text, 'PARACETAMOL 500 mg');
     final request = adapter.requests.single;
-    expect(request.path, VisionService.path);
+    expect(request.path, '/vc/v1/vision/scan');
     expect(request.headers['Authorization'], 'Bearer token');
     final file = (request.data as FormData).files.single;
     expect(file.key, 'imageRequest');
@@ -43,6 +46,15 @@ void main() {
   test('usa image/jpeg para las extensiones que no son png ni webp', () {
     expect(VisionService.imageContentType('/fotos/caja.JPG').toString(), 'image/jpeg');
     expect(VisionService.imageContentType('/fotos/caja.webp').toString(), 'image/webp');
+  });
+
+  test('si el OCR no encuentra texto lanza un error en vez de mandar texto vacio a GPT', () async {
+    final adapter = FakeAdapter((_) => const FakeResponse(200, body: {'message': 'Image scan successfully.', 'data': ''}));
+
+    await expectLater(
+      buildService(adapter).recognizeImage(fakeImage('caja.jpg')),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('No se reconoció texto'))),
+    );
   });
 
   test('si el backend rechaza la imagen lanza el title de ProblemDetails', () async {
