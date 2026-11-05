@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:timezone/timezone.dart';
 import 'package:visioncare_app/models/medicines.dart';
 import 'package:visioncare_app/models/medicines_time.dart';
+import 'package:visioncare_app/presentation/notifications/reminder_schedule.dart';
 import 'package:visioncare_app/presentation/shared/viewmodel/medicine_provider.dart';
 import 'package:visioncare_app/services/medication_service.dart';
 import 'package:visioncare_app/services/notification_service.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 final notificationsViewModelProvider = ChangeNotifierProvider<NotificationsViewModel>(
   (ref) => NotificationsViewModel(ref.read(notificationServiceProvider), ref.read(medicationServiceProvider)),
@@ -221,7 +221,7 @@ class NotificationsViewModel extends ChangeNotifier {
       if (selectedType == TypeTimeNotification.specificTime) {
         for (var day in selectedDays) {
           final weekday = _getWeekdayFromString(day);
-          final date = _nextInstanceOfWeekday(weekday, selectedTime);
+          final date = nextInstanceOfWeekday(weekday, selectedTime, TZDateTime.now(local));
           notificationTimes.add(date);
 
           notificationsToSend.add(
@@ -254,7 +254,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
           for (var food in selectedFoods) {
             final hour = mealHours[food] ?? 8;
-            final date = _nextInstanceOfWeekday(weekday, TimeOfDay(hour: hour, minute: 0));
+            final date = nextInstanceOfWeekday(weekday, TimeOfDay(hour: hour, minute: 0), TZDateTime.now(local));
             notificationTimes.add(date);
 
             notificationsToSend.add(
@@ -284,10 +284,9 @@ class NotificationsViewModel extends ChangeNotifier {
         for (var day in selectedDays) {
           final weekday = _getWeekdayFromString(day);
 
-          for (int i = 0; i < 24; i += intervalHours) {
-            final now = tz.TZDateTime.now(tz.local);
-            final time = TimeOfDay(hour: (now.hour + i) % 24, minute: 0);
-            final date = _nextInstanceOfWeekday(weekday, time);
+          final now = TZDateTime.now(local);
+          for (final time in intervalTimes(now, intervalHours)) {
+            final date = nextInstanceOfWeekday(weekday, time, now);
             notificationTimes.add(date);
 
             notificationsToSend.add(
@@ -374,25 +373,6 @@ class NotificationsViewModel extends ChangeNotifier {
   }
 }
 
-  TZDateTime _nextInstanceOfWeekday(int weekday, TimeOfDay time) {
-    final now = TZDateTime.now(local);
-    TZDateTime scheduledDate = TZDateTime(
-      local,
-      now.year,
-      now.month,
-      now.day,
-      time.hour,
-      time.minute,
-    );
-
-    // Avanza hasta el próximo día deseado
-    while (scheduledDate.weekday != weekday || scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
-
-    return scheduledDate;
-  }
-  
   int _intervalToEnum(int hours) {
     switch (hours) {
       case 4:
