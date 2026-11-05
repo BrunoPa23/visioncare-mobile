@@ -82,6 +82,9 @@ class NotificationService {
     debugPrint("Notification scheduled with ID: ${notificationIdFor(id)} created");
   }
 
+  /// Cancela todos los recordatorios del telefono.
+  Future<void> cancelAll() => notificationsPPlugin.cancelAll();
+
   /// Cancela todos los recordatorios programados de una medicina.
   Future<void> cancelForMedicine(String medicineId) async {
     final pending = await notificationsPPlugin.pendingNotificationRequests();

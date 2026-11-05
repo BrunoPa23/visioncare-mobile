@@ -22,5 +22,8 @@ class FakeNotificationService extends NotificationService {
       scheduledForMedicine.add(medicineId);
 
   @override
+  Future<void> cancelAll() async => cancelAllCalls++;
+
+  @override
   Future<void> cancelForMedicine(String medicineId) async => cancelledMedicines.add(medicineId);
 }
