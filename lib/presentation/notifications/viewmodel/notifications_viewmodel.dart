@@ -312,6 +312,7 @@ class NotificationsViewModel extends ChangeNotifier {
         } else {
           await notificationService.scheduleNotification(
             id: backendNotificationId,
+            medicineId: medicationId,
             title: 'No olvides tomar tu medicamento',
             body: 'Debes tomar: ${medicineToCreate.name}',
             scheduledTimeTZ: notificationTimes[i],

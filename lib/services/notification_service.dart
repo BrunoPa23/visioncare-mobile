@@ -53,6 +53,7 @@ class NotificationService {
 
   Future<void> scheduleNotification({
     required String id,
+    required String medicineId,
     required String title,
     required String body,
     required tz.TZDateTime scheduledTimeTZ,
@@ -73,9 +74,19 @@ class NotificationService {
         ),
         iOS: DarwinNotificationDetails(),
       ),
+      // El payload permite encontrar los recordatorios de una medicina para cancelarlos
+      payload: medicineId,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
     debugPrint("Notification scheduled with ID: ${notificationIdFor(id)} created");
+  }
+
+  /// Cancela todos los recordatorios programados de una medicina.
+  Future<void> cancelForMedicine(String medicineId) async {
+    final pending = await notificationsPPlugin.pendingNotificationRequests();
+    for (final request in pending.where((request) => request.payload == medicineId)) {
+      await notificationsPPlugin.cancel(request.id);
+    }
   }
 }
