@@ -11,6 +11,17 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 class NotificationService {
   final FlutterLocalNotificationsPlugin notificationsPPlugin = FlutterLocalNotificationsPlugin();
 
+  /// Id de notificacion estable a partir del GUID del horario (FNV-1a de 32 bits, sin signo).
+  /// `String.hashCode` no sirve: Dart no garantiza el mismo valor entre ejecuciones y el
+  /// recordatorio no se podria volver a encontrar.
+  static int notificationIdFor(String id) {
+    var hash = 0x811c9dc5;
+    for (final unit in id.toLowerCase().codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return hash & 0x7fffffff;
+  }
+
   Future<void> init() async {
     const androidSettings = AndroidInitializationSettings('@mipmap/logo_app_notification');
     const DarwinInitializationSettings iosSettings = DarwinInitializationSettings();
@@ -48,7 +59,7 @@ class NotificationService {
   }) async {
     debugPrint("Scheduling notification with ID: $id, Title: $title, Body: $body, Time: $scheduledTimeTZ");
     await notificationsPPlugin.zonedSchedule(
-      id.hashCode,
+      notificationIdFor(id),
       title,
       body,
       scheduledTimeTZ,
@@ -65,6 +76,6 @@ class NotificationService {
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
-    debugPrint("Notification scheduled with ID: ${id.hashCode} created");
+    debugPrint("Notification scheduled with ID: ${notificationIdFor(id)} created");
   }
 }
