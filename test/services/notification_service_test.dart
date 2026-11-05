@@ -1,8 +1,14 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:visioncare_app/services/notification_service.dart';
 
 void main() {
   const guid = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+
+  test('usa alarmas exactas solo si el telefono las permite', () {
+    expect(NotificationService.scheduleModeFor(canScheduleExact: true), AndroidScheduleMode.exactAllowWhileIdle);
+    expect(NotificationService.scheduleModeFor(canScheduleExact: false), AndroidScheduleMode.inexactAllowWhileIdle);
+  });
 
   test('notificationIdFor usa FNV-1a de 32 bits sin el bit de signo', () {
     // Vector de referencia de FNV-1a: 'a' => 0xE40C292C

@@ -42,7 +42,14 @@ class NotificationService {
   Future<bool> requestPermission() async {
     final android = notificationsPPlugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (android != null) return await android.requestNotificationsPermission() ?? false;
+    if (android != null) {
+      final granted = await android.requestNotificationsPermission() ?? false;
+      // En Android 14+ las alarmas exactas vienen apagadas y este permiso se da en Ajustes
+      if (granted && await android.canScheduleExactNotifications() == false) {
+        await android.requestExactAlarmsPermission();
+      }
+      return granted;
+    }
 
     final ios = notificationsPPlugin
         .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
@@ -50,6 +57,11 @@ class NotificationService {
 
     return true;
   }
+
+  /// Un recordatorio de medicina debe sonar a su hora, aunque el telefono este en reposo. Sin el
+  /// permiso de alarmas exactas se usa el modo inexacto: pedir uno exacto lanzaria una excepcion.
+  static AndroidScheduleMode scheduleModeFor({required bool canScheduleExact}) =>
+      canScheduleExact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
 
   Future<void> scheduleNotification({
     required String id,
@@ -59,6 +71,9 @@ class NotificationService {
     required tz.TZDateTime scheduledTimeTZ,
   }) async {
     debugPrint("Scheduling notification with ID: $id, Title: $title, Body: $body, Time: $scheduledTimeTZ");
+    final android = notificationsPPlugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final canScheduleExact = await android?.canScheduleExactNotifications() ?? true;
     await notificationsPPlugin.zonedSchedule(
       notificationIdFor(id),
       title,
@@ -77,7 +92,7 @@ class NotificationService {
       // El payload permite encontrar los recordatorios de una medicina para cancelarlos
       payload: medicineId,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: scheduleModeFor(canScheduleExact: canScheduleExact),
     );
     debugPrint("Notification scheduled with ID: ${notificationIdFor(id)} created");
   }
