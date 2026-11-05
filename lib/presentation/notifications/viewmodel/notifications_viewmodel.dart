@@ -169,9 +169,12 @@ class NotificationsViewModel extends ChangeNotifier {
   }
 
   void createNotification(BuildContext context, WidgetRef ref) async {
-
+    // Un doble toque crearia la medicina dos veces
+    if (isLoading == true) return;
+    isLoading = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      String? createdMedicationId;
       try {
       final medicine = ref.read(medicineProvider.notifier);
       late Medicines medicineToCreate;
@@ -185,7 +188,10 @@ class NotificationsViewModel extends ChangeNotifier {
       notificationsDenied = false;
       notifyListeners();
 
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        isLoading = false;
+        return;
+      }
       context.pushReplacement('/notifications/created');
 
       if(medicine.medicine == null) {
@@ -205,6 +211,7 @@ class NotificationsViewModel extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      createdMedicationId = medicationId;
 
 
       List<TZDateTime> notificationTimes = [];
@@ -305,6 +312,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
         if (backendNotificationId == "Error") {
           // Si el backend no guardo el horario no se muestra la pantalla de exito
+          await _undoMedication(medicationId);
           isError = true;
           isLoading = false;
           notifyListeners();
@@ -325,6 +333,7 @@ class NotificationsViewModel extends ChangeNotifier {
       } catch (e) {
         // Cualquier fallo inesperado muestra el error en lugar de dejar la pantalla cargando
         debugPrint('Error al crear el recordatorio: $e');
+        if (createdMedicationId != null) await _undoMedication(createdMedicationId);
         isError = true;
         isLoading = false;
         notifyListeners();
@@ -332,6 +341,17 @@ class NotificationsViewModel extends ChangeNotifier {
       });
   }
 
+
+  /// Quita una medicina que quedo a medias. Sin esto, VOLVER y reintentar la duplicaria,
+  /// y quedaria una medicina sin horarios.
+  Future<void> _undoMedication(String medicationId) async {
+    try {
+      await notificationService.cancelForMedicine(medicationId);
+      await medicationService.deleteMedication(medicationId);
+    } catch (e) {
+      debugPrint('No se pudo deshacer la medicina: $e');
+    }
+  }
 
   int _getWeekdayFromString(String day) {
   switch (day) {
