@@ -90,6 +90,39 @@ void main() {
     expect(sessionExpiredCalls, 1);
   });
 
+  test('si la renovacion falla por la red no cierra la sesion', () async {
+    final adapter = FakeAdapter((options) {
+      if (options.path == ApiClient.refreshPath) {
+        throw DioException.connectionError(requestOptions: options, reason: 'Connection refused');
+      }
+      return const FakeResponse(401);
+    });
+
+    await expectLater(
+      buildClient(adapter).get('/api/medicine/user/1'),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('No se pudo conectar'))),
+    );
+    expect(tokens.cleared, isFalse);
+    expect(tokens.refreshToken, 'refresh-viejo');
+    expect(sessionExpiredCalls, 0);
+  });
+
+  test('un error del servidor al renovar tampoco cierra la sesion', () async {
+    final adapter = FakeAdapter((options) => FakeResponse(options.path == ApiClient.refreshPath ? 500 : 401));
+
+    await expectLater(buildClient(adapter).get('/api/medicine/user/1'), throwsA(isA<ApiException>()));
+    expect(tokens.cleared, isFalse);
+    expect(sessionExpiredCalls, 0);
+  });
+
+  test('un 400 al renovar si cierra la sesion', () async {
+    final adapter = FakeAdapter((options) => FakeResponse(options.path == ApiClient.refreshPath ? 400 : 401));
+
+    await expectLater(buildClient(adapter).get('/api/medicine/user/1'), throwsA(isA<ApiException>()));
+    expect(tokens.cleared, isTrue);
+    expect(sessionExpiredCalls, 1);
+  });
+
   test('las llamadas a la vez con 401 comparten una sola renovacion', () async {
     final adapter = FakeAdapter((options) {
       if (options.path == ApiClient.refreshPath) {

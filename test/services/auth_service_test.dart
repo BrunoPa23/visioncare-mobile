@@ -35,6 +35,21 @@ void main() {
       reason: 'Connection refused',
     );
 
+  group('AuthService.refreshToken', () {
+    test('sin red mantiene la sesion', () async {
+      tokens = InMemoryTokenStorage(accessToken: 'jwt', refreshToken: 'refresh');
+
+      expect(await buildService(offlineAdapter()).refreshToken(), isTrue);
+      expect(tokens.cleared, isFalse);
+    });
+
+    test('devuelve false si el backend rechaza el refresh token', () async {
+      tokens = InMemoryTokenStorage(accessToken: 'jwt', refreshToken: 'refresh');
+
+      expect(await buildService(FakeAdapter((_) => const FakeResponse(401))).refreshToken(), isFalse);
+    });
+  });
+
   group('AuthService.login', () {
     test('devuelve true y guarda la sesion con credenciales correctas', () async {
       final result = await buildService(FakeAdapter(signInOk)).login('maria@correo.com', 'clave#2026');
