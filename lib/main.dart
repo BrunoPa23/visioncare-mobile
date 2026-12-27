@@ -6,6 +6,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:visioncare_app/core/time/local_time_zone.dart';
 import 'package:visioncare_app/services/notification_service.dart';
+import 'package:visioncare_app/services/session_cleaner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +23,10 @@ void main() async {
       overrides: [
         notificationServiceProvider.overrideWithValue(notificationService),
         // Si la sesion vence y no se puede renovar, se vuelve al login
-        sessionExpiredCallbackProvider.overrideWithValue(() => router.go('/login')),
+        sessionExpiredCallbackProvider.overrideWith((ref) => () {
+              ref.read(sessionCleanerProvider).clearMemory();
+              router.go('/login');
+            }),
       ],
       child: VisionCareApp(),
     ),

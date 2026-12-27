@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -64,7 +65,16 @@ class AuthService {
     await _secureStorage.write(key: SecureTokenStorage.userIdKey, value: userId);
   }
 
-  Future<bool> refreshToken() => _api.refreshSession();
+  /// Devuelve false solo si la sesion termino. Un fallo de red no la invalida: el usuario
+  /// sigue adentro y la renovacion se reintenta en la siguiente llamada al backend.
+  Future<bool> refreshToken() async {
+    try {
+      return await _api.refreshSession();
+    } on DioException catch (e) {
+      debugPrint('No se pudo renovar la sesion por ahora: ${e.type}');
+      return true;
+    }
+  }
 
   /// Cierra la sesion en el backend y siempre borra la sesion local, aunque el backend no responda.
   Future<bool> signOut() async {

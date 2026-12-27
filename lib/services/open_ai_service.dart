@@ -9,8 +9,27 @@ final openAiServiceProvider = Provider<OpenAiService>((ref) {
   return OpenAiService(ref.watch(apiClientProvider));
 });
 
+/// Para las pantallas que muestran una lista: el resultado 'Error' de [OpenAiService]
+/// se convierte en una excepcion, para que la pantalla muestre su estado de error en vez de
+/// leer una lista que vino en null.
+Medicines requireInformation(Medicines medicine) {
+  if (medicine.name == 'Error') {
+    throw ApiException(medicine.description ?? 'No se pudo obtener información.');
+  }
+  return medicine;
+}
+
+/// Mensaje que se muestra cuando falla la carga de una seccion de informacion.
+String informationErrorMessage(Object error, String section) {
+  final reason = error is ApiException ? ' ${error.message}' : '';
+  return 'No se pudieron cargar $section.$reason';
+}
+
 class OpenAiService {
   static const path = '/vc/v1/gpt/test';
+
+  /// El backend rechaza con 400 los textos mas largos (GptRequest.MaxTexto).
+  static const maxTextLength = 2000;
 
   final ApiClient _api;
 
@@ -19,13 +38,16 @@ class OpenAiService {
   /// Pide al backend que interprete el texto del medicamento. Si falla devuelve un
   /// medicamento con nombre 'Error' y el motivo legible en la descripcion.
   Future<Medicines> generateInformation(RequestTypeEnum type, String texto) async {
+    // El OCR de un prospecto puede superar el limite; el nombre del medicamento esta al principio
+    final limited = texto.length > maxTextLength ? texto.substring(0, maxTextLength) : texto;
     try {
-      final response = await _api.post(path, data: {'tipo': type.typeName, 'texto': texto});
+      final response = await _api.post(path, data: {'tipo': type.typeName, 'texto': limited});
       final Map<String, dynamic> data = response.data;
 
       final medicines = Medicines(
         name: data['medicamento'] ?? 'Error',
-        expirationDate: data['expirationDate'] ?? 'No encontrada',
+        // null si no se encontro: el backend guarda una fecha, no un texto
+        expirationDate: data['expirationDate'],
       );
 
       switch (data['tipo']) {

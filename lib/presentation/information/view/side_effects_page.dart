@@ -11,6 +11,7 @@ import 'package:visioncare_app/presentation/shared/widgets/text/app_body_text.da
 import 'package:visioncare_app/presentation/shared/widgets/text/app_button_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_subtitle_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_title_text.dart';
+import 'package:visioncare_app/services/open_ai_service.dart';
 
 class SideEffectsPage extends ConsumerWidget {
   const SideEffectsPage({super.key, required this.searchQuery});
@@ -46,12 +47,13 @@ class SideEffectsPage extends ConsumerWidget {
           ),
         ),
         error: (error, stack) => Center(
-          child: AppBodyText("Error al cargar los efectos secundarios"),
+          child: AppBodyText(informationErrorMessage(error, 'los efectos secundarios'), textAlign: TextAlign.center),
         ),
         data: (data) {
-          Future.microtask(() {ref.read(medicineProvider.notifier).updateSideEffects(data.sideEffects!);});
+          final sideEffects = data.sideEffects ?? const <String>[];
+          Future.microtask(() {ref.read(medicineProvider.notifier).updateSideEffects(sideEffects);});
           debugPrint("✅ Llamado API exitoso - sideEffects actualizados");
-          return _buildSideEffectsContent(context, data.sideEffects!, searchQuery, ttsVM);
+          return _buildSideEffectsContent(context, sideEffects, searchQuery, ttsVM);
         },
       ),
     );

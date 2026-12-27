@@ -147,6 +147,21 @@ void main() {
       expect(tts.spoken, isEmpty);
     });
 
+    testWidgets('si se negaron las notificaciones lo anuncia y lo muestra', (tester) async {
+      notificationsVM.medicationNameController.text = 'Ibuprofeno';
+      notificationsVM.isLoading = false;
+      notificationsVM.notificationsDenied = true;
+
+      await pump(tester, const NotificationsCreated());
+
+      expect(tts.spoken, [
+        'Recordatorio de Ibuprofeno guardado, pero las notificaciones están desactivadas. '
+            'Actívalas en los ajustes del teléfono para recibir los avisos.',
+      ]);
+      expect(find.textContaining('notificaciones están desactivadas'), findsOneWidget);
+      await expectGuidelines(tester);
+    });
+
     testWidgets('no anuncia nada mientras guarda y avisa si falla', (tester) async {
       notificationsVM.medicationNameController.text = 'Ibuprofeno';
       notificationsVM.isLoading = true;

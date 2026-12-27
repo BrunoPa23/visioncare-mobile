@@ -11,6 +11,7 @@ import 'package:visioncare_app/presentation/shared/widgets/text/app_body_text.da
 import 'package:visioncare_app/presentation/shared/widgets/text/app_button_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_subtitle_text.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_title_text.dart';
+import 'package:visioncare_app/services/open_ai_service.dart';
 
 class WarningsPage extends ConsumerWidget {
   const WarningsPage({super.key, required this.searchQuery});
@@ -46,12 +47,13 @@ class WarningsPage extends ConsumerWidget {
           ),
         ),
         error: (error, stack) => Center(
-          child: AppBodyText("Error al cargar las advertencias"),
+          child: AppBodyText(informationErrorMessage(error, 'las advertencias'), textAlign: TextAlign.center),
         ),
         data: (data) {
-          Future.microtask(() {ref.read(medicineProvider.notifier).updateWarnings(data.warnings!);});
+          final warnings = data.warnings ?? const <String>[];
+          Future.microtask(() {ref.read(medicineProvider.notifier).updateWarnings(warnings);});
           debugPrint("✅ Llamado API exitoso - warnings actualizados");
-          return _buildWarningsContent(context, data.warnings!, searchQuery, ttsVM);
+          return _buildWarningsContent(context, warnings, searchQuery, ttsVM);
         },
       ),
     );

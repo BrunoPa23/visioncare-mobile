@@ -8,6 +8,7 @@ import 'package:visioncare_app/models/medicines.dart';
 import 'package:visioncare_app/presentation/notifications/viewmodel/notifications_viewmodel.dart';
 import 'package:visioncare_app/presentation/scanning/viewmodel/results_view_model.dart';
 import 'package:visioncare_app/presentation/shared/accessibility/announcer.dart';
+import 'package:visioncare_app/presentation/shared/utils/format_expiration_date.dart';
 import 'package:visioncare_app/presentation/shared/viewmodel/medicine_provider.dart';
 import 'package:visioncare_app/presentation/shared/widgets/loading/app_loading_indicator.dart';
 import 'package:visioncare_app/presentation/shared/widgets/text/app_body_text.dart';
@@ -68,7 +69,7 @@ class ResultsPage extends ConsumerWidget {
       return 'No se pudo leer el medicamento. ${data.description ?? ''}'.trim();
     }
     return 'Medicamento reconocido: ${data.name}. '
-        'Fecha de vencimiento: ${data.expirationDate ?? 'no encontrada'}.';
+        'Fecha de vencimiento: ${formatExpirationDate(data.expirationDate) ?? 'no encontrada'}.';
   }
 
   Widget _buildResult(BuildContext context, WidgetRef ref, Medicines data) {
@@ -85,7 +86,7 @@ class ResultsPage extends ConsumerWidget {
             SizedBox(height: 30),
             AppBodyText("Nombre del medicamento: ${data.name}"),
             SizedBox(height: 10),
-            AppBodyText("Fecha de vencimiento: ${data.expirationDate ?? 'No encontrada'}"),
+            AppBodyText("Fecha de vencimiento: ${formatExpirationDate(data.expirationDate) ?? 'No encontrada'}"),
             SizedBox(height: 30),
             SizedBox(
               width: double.infinity,

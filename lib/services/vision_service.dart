@@ -9,7 +9,9 @@ final visionServiceProvider = Provider<VisionService>((ref) {
 });
 
 class VisionService {
-  static const path = '/vc/v1/vision/recognize-image';
+  // 'scan' devuelve solo el texto del OCR en { data }. 'recognize-image' ya llama a GPT
+  // y responde otra forma, por eso no sirve aqui.
+  static const path = '/vc/v1/vision/scan';
 
   final ApiClient _api;
 
@@ -31,7 +33,11 @@ class VisionService {
 
     final response = await _api.post(path, data: formData);
     final data = response.data;
-    return (data is Map ? data['data'] as String? : null) ?? 'No text recognized';
+    final text = data is Map ? data['data'] as String? : null;
+    if (text == null || text.trim().isEmpty) {
+      throw const ApiException('No se reconoció texto en la imagen. Intenta con otra foto.');
+    }
+    return text;
   }
 
   /// El backend valida el tipo declarado de la imagen; sin contentType llegaria como application/octet-stream.
