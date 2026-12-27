@@ -28,6 +28,9 @@ String informationErrorMessage(Object error, String section) {
 class OpenAiService {
   static const path = '/vc/v1/gpt/test';
 
+  /// El backend rechaza con 400 los textos mas largos (GptRequest.MaxTexto).
+  static const maxTextLength = 2000;
+
   final ApiClient _api;
 
   OpenAiService(this._api);
@@ -35,8 +38,10 @@ class OpenAiService {
   /// Pide al backend que interprete el texto del medicamento. Si falla devuelve un
   /// medicamento con nombre 'Error' y el motivo legible en la descripcion.
   Future<Medicines> generateInformation(RequestTypeEnum type, String texto) async {
+    // El OCR de un prospecto puede superar el limite; el nombre del medicamento esta al principio
+    final limited = texto.length > maxTextLength ? texto.substring(0, maxTextLength) : texto;
     try {
-      final response = await _api.post(path, data: {'tipo': type.typeName, 'texto': texto});
+      final response = await _api.post(path, data: {'tipo': type.typeName, 'texto': limited});
       final Map<String, dynamic> data = response.data;
 
       final medicines = Medicines(
