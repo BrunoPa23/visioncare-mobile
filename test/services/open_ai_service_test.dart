@@ -27,6 +27,13 @@ void main() {
     expect(sent.length, OpenAiService.maxTextLength);
   });
 
+  test('sin fecha de vencimiento la deja en null en vez de guardar un texto', () async {
+    final result = await buildService(adapterWith(answer)).generateInformation(RequestTypeEnum.queEs, 'PARACETAMOL');
+
+    expect(result.expirationDate, isNull);
+    expect(result.toJson()['expirationDate'], isNull);
+  });
+
   test('envia completo un texto que esta dentro del limite', () async {
     final adapter = adapterWith(answer);
 

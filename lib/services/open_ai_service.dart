@@ -46,7 +46,8 @@ class OpenAiService {
 
       final medicines = Medicines(
         name: data['medicamento'] ?? 'Error',
-        expirationDate: data['expirationDate'] ?? 'No encontrada',
+        // null si no se encontro: el backend guarda una fecha, no un texto
+        expirationDate: data['expirationDate'],
       );
 
       switch (data['tipo']) {
