@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:timezone/timezone.dart';
 import 'package:visioncare_app/models/medicines.dart';
 import 'package:visioncare_app/models/medicines_time.dart';
+import 'package:visioncare_app/presentation/notifications/reminder_schedule.dart';
 import 'package:visioncare_app/presentation/shared/viewmodel/medicine_provider.dart';
 import 'package:visioncare_app/services/medication_service.dart';
 import 'package:visioncare_app/services/notification_service.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 final notificationsViewModelProvider = ChangeNotifierProvider<NotificationsViewModel>(
   (ref) => NotificationsViewModel(ref.read(notificationServiceProvider), ref.read(medicationServiceProvider)),
@@ -60,6 +60,8 @@ class NotificationsViewModel extends ChangeNotifier {
 
   bool? isLoading = false;
   bool? isError = false;
+  /// El recordatorio se guardo pero el usuario no permitio notificaciones.
+  bool notificationsDenied = false;
 
   TextEditingController medicationNameController = TextEditingController();
   final FlutterSecureStorage _secureStorage = FlutterSecureStorage();
@@ -167,9 +169,12 @@ class NotificationsViewModel extends ChangeNotifier {
   }
 
   void createNotification(BuildContext context, WidgetRef ref) async {
-
+    // Un doble toque crearia la medicina dos veces
+    if (isLoading == true) return;
+    isLoading = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      String? createdMedicationId;
       try {
       final medicine = ref.read(medicineProvider.notifier);
       late Medicines medicineToCreate;
@@ -180,9 +185,13 @@ class NotificationsViewModel extends ChangeNotifier {
 
       isLoading = true;
       isError = false;
+      notificationsDenied = false;
       notifyListeners();
 
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        isLoading = false;
+        return;
+      }
       context.pushReplacement('/notifications/created');
 
       if(medicine.medicine == null) {
@@ -202,6 +211,7 @@ class NotificationsViewModel extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      createdMedicationId = medicationId;
 
 
       List<TZDateTime> notificationTimes = [];
@@ -211,7 +221,7 @@ class NotificationsViewModel extends ChangeNotifier {
       if (selectedType == TypeTimeNotification.specificTime) {
         for (var day in selectedDays) {
           final weekday = _getWeekdayFromString(day);
-          final date = _nextInstanceOfWeekday(weekday, selectedTime);
+          final date = nextInstanceOfWeekday(weekday, selectedTime, TZDateTime.now(local));
           notificationTimes.add(date);
 
           notificationsToSend.add(
@@ -244,7 +254,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
           for (var food in selectedFoods) {
             final hour = mealHours[food] ?? 8;
-            final date = _nextInstanceOfWeekday(weekday, TimeOfDay(hour: hour, minute: 0));
+            final date = nextInstanceOfWeekday(weekday, TimeOfDay(hour: hour, minute: 0), TZDateTime.now(local));
             notificationTimes.add(date);
 
             notificationsToSend.add(
@@ -274,10 +284,9 @@ class NotificationsViewModel extends ChangeNotifier {
         for (var day in selectedDays) {
           final weekday = _getWeekdayFromString(day);
 
-          for (int i = 0; i < 24; i += intervalHours) {
-            final now = tz.TZDateTime.now(tz.local);
-            final time = TimeOfDay(hour: (now.hour + i) % 24, minute: 0);
-            final date = _nextInstanceOfWeekday(weekday, time);
+          final now = TZDateTime.now(local);
+          for (final time in intervalTimes(now, intervalHours)) {
+            final date = nextInstanceOfWeekday(weekday, time, now);
             notificationTimes.add(date);
 
             notificationsToSend.add(
@@ -292,6 +301,9 @@ class NotificationsViewModel extends ChangeNotifier {
         }
       }
 
+      // Se pide antes de programar: en Android 13+ sin este permiso los avisos no se muestran
+      notificationsDenied = !await notificationService.requestPermission();
+
       // Guardar en backend + FlutterLocalNotifications
       for (int i = 0; i < notificationsToSend.length; i++) {
         final n = notificationsToSend[i];
@@ -299,6 +311,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
         if (backendNotificationId == "Error") {
           // Si el backend no guardo el horario no se muestra la pantalla de exito
+          await _undoMedication(medicationId);
           isError = true;
           isLoading = false;
           notifyListeners();
@@ -306,6 +319,7 @@ class NotificationsViewModel extends ChangeNotifier {
         } else {
           await notificationService.scheduleNotification(
             id: backendNotificationId,
+            medicineId: medicationId,
             title: 'No olvides tomar tu medicamento',
             body: 'Debes tomar: ${medicineToCreate.name}',
             scheduledTimeTZ: notificationTimes[i],
@@ -318,6 +332,7 @@ class NotificationsViewModel extends ChangeNotifier {
       } catch (e) {
         // Cualquier fallo inesperado muestra el error en lugar de dejar la pantalla cargando
         debugPrint('Error al crear el recordatorio: $e');
+        if (createdMedicationId != null) await _undoMedication(createdMedicationId);
         isError = true;
         isLoading = false;
         notifyListeners();
@@ -325,6 +340,17 @@ class NotificationsViewModel extends ChangeNotifier {
       });
   }
 
+
+  /// Quita una medicina que quedo a medias. Sin esto, VOLVER y reintentar la duplicaria,
+  /// y quedaria una medicina sin horarios.
+  Future<void> _undoMedication(String medicationId) async {
+    try {
+      await notificationService.cancelForMedicine(medicationId);
+      await medicationService.deleteMedication(medicationId);
+    } catch (e) {
+      debugPrint('No se pudo deshacer la medicina: $e');
+    }
+  }
 
   int _getWeekdayFromString(String day) {
   switch (day) {
@@ -347,25 +373,6 @@ class NotificationsViewModel extends ChangeNotifier {
   }
 }
 
-  TZDateTime _nextInstanceOfWeekday(int weekday, TimeOfDay time) {
-    final now = TZDateTime.now(local);
-    TZDateTime scheduledDate = TZDateTime(
-      local,
-      now.year,
-      now.month,
-      now.day,
-      time.hour,
-      time.minute,
-    );
-
-    // Avanza hasta el próximo día deseado
-    while (scheduledDate.weekday != weekday || scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
-
-    return scheduledDate;
-  }
-  
   int _intervalToEnum(int hours) {
     switch (hours) {
       case 4:

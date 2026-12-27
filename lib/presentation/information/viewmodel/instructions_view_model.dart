@@ -9,5 +9,5 @@ final instructionsViewModelProvider = FutureProvider.family<Medicines, String>((
   final openAiService = ref.read(openAiServiceProvider);
   debugPrint("🔴 ESTOY LLAMANDO API");
   final response = await openAiService.generateInformation(RequestTypeEnum.instrucciones, searchQuery);
-  return response;
+  return requireInformation(response);
 });

@@ -88,6 +88,9 @@ class ApiClient {
   }
 
   /// Pide un token nuevo con el refresh token guardado. Si hay varias llamadas a la vez, se hace una sola.
+  /// Devuelve false si el backend rechaza el refresh token (la sesion termino). Si la renovacion
+  /// falla por otra causa (sin red, timeout, error del servidor) relanza el [DioException]:
+  /// eso no invalida la sesion y no debe sacar al usuario.
   Future<bool> refreshSession() {
     return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
   }
@@ -104,7 +107,9 @@ class ApiClient {
       return saved.accessToken != null;
     } on DioException catch (e) {
       debugPrint('No se pudo renovar la sesion: ${e.response?.statusCode ?? e.type}');
-      return false;
+      final status = e.response?.statusCode;
+      if (status == 400 || status == 401) return false;
+      rethrow;
     }
   }
 
@@ -151,7 +156,16 @@ class ApiClient {
     // Si otra llamada ya renovo el token mientras tanto, basta con repetir con el token actual
     final current = await _tokens.readAccessToken();
     final alreadyRenewed = current != null && options.headers['Authorization'] != 'Bearer $current';
-    if (alreadyRenewed || await refreshSession()) {
+    final bool renewed;
+    try {
+      renewed = alreadyRenewed || await refreshSession();
+    } on DioException catch (refreshError) {
+      // Sin red o con el servidor caido la sesion sigue siendo valida: se informa el error y nada mas
+      handler.next(refreshError);
+      return;
+    }
+
+    if (renewed) {
       try {
         options.extra[_retriedKey] = true;
         options.headers['Authorization'] = 'Bearer ${await _tokens.readAccessToken()}';
