@@ -3,10 +3,6 @@ import UIKit
 import flutter_local_notifications
 import GoogleMaps
 @main
-
-
-GMSService.provideAPIKey(Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String ?? "")
-
 @objc class AppDelegate: FlutterAppDelegate {
   override func application(
     _ application: UIApplication,

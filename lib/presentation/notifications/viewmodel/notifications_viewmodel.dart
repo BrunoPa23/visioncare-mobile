@@ -60,6 +60,8 @@ class NotificationsViewModel extends ChangeNotifier {
 
   bool? isLoading = false;
   bool? isError = false;
+  /// El recordatorio se guardo pero el usuario no permitio notificaciones.
+  bool notificationsDenied = false;
 
   TextEditingController medicationNameController = TextEditingController();
   final FlutterSecureStorage _secureStorage = FlutterSecureStorage();
@@ -180,6 +182,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
       isLoading = true;
       isError = false;
+      notificationsDenied = false;
       notifyListeners();
 
       if (!context.mounted) return;
@@ -291,6 +294,9 @@ class NotificationsViewModel extends ChangeNotifier {
           }
         }
       }
+
+      // Se pide antes de programar: en Android 13+ sin este permiso los avisos no se muestran
+      notificationsDenied = !await notificationService.requestPermission();
 
       // Guardar en backend + FlutterLocalNotifications
       for (int i = 0; i < notificationsToSend.length; i++) {

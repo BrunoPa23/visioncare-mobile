@@ -8,6 +8,8 @@
 	<string>Necesitamos acceso a tu cámara para tomar fotos</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Necesitamos acceso a tu galería de fotos para seleccionar imágenes</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Necesitamos tu ubicación para mostrarte las farmacias cercanas</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Necesitamos usar tu micrófono para reconocimiento de voz</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

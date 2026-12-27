@@ -7,6 +7,7 @@ import 'package:visioncare_app/core/constants/app_primary_button_style.dart';
 import 'package:visioncare_app/core/constants/app_secondary_button_style.dart';
 import 'package:visioncare_app/core/constants/app_text_label_style.dart';
 import 'package:visioncare_app/presentation/information/viewmodel/search_view_model.dart';
+import 'package:visioncare_app/presentation/shared/accessibility/announcer.dart';
 import 'package:visioncare_app/presentation/shared/viewmodel/medicine_provider.dart';
 import 'package:visioncare_app/presentation/shared/viewmodel/speech_view_model.dart';
 import 'package:visioncare_app/presentation/shared/voice/information_voice_handler.dart';
@@ -16,6 +17,8 @@ import 'package:visioncare_app/presentation/shared/widgets/text/app_title_text.d
 
 class SearchPage extends ConsumerWidget {
   const SearchPage({super.key});
+
+  static const emptyQueryMessage = 'Escribe o di el nombre de una medicina para buscar.';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,8 +76,14 @@ class SearchPage extends ConsumerWidget {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () {
+                      final query = searchVM.searchController.text.trim();
+                      // Sin texto no hay que buscar: antes se limpiaba la medicina y la pagina de informacion fallaba
+                      if (query.isEmpty) {
+                        announceResult(context, ref, SearchPage.emptyQueryMessage);
+                        return;
+                      }
                       ref.read(medicineProvider.notifier).clearMedicine();
-                      context.push('/information', extra: {'searchQuery': searchVM.searchController.text});
+                      context.push('/information', extra: {'searchQuery': query});
                     },
                     style: AppPrimaryButtonStyle.elevated,
                     child: AppButtonText("BUSCAR"),

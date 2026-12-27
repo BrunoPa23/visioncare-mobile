@@ -9,5 +9,5 @@ final warningsViewModelProvider = FutureProvider.family<Medicines, String>((ref,
 
   final openAiService = ref.read(openAiServiceProvider);
   final response = await openAiService.generateInformation(RequestTypeEnum.advertencias, searchQuery);
-  return response;
+  return requireInformation(response);
 });

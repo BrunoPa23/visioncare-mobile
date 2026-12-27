@@ -22,6 +22,34 @@ class InformationPage extends ConsumerWidget {
 
   final String searchQuery;
 
+  static const noQueryMessage = 'No hay ninguna medicina para buscar.';
+
+  Widget _buildNoQuery(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.backgroundColor,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Semantics(liveRegion: true, child: const AppBodyText(noQueryMessage, textAlign: TextAlign.center)),
+              const SizedBox(height: 30),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => context.pop(),
+                  style: AppSecondaryButtonStyle.elevated,
+                  child: const AppButtonText("VOLVER"),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ttsVM = ref.watch(ttsViewModelProvider);
@@ -33,7 +61,9 @@ class InformationPage extends ConsumerWidget {
     }
 
     debugPrint("HARE UN LLAMADO");
-    final asyncInfo = ref.watch(searchInformationProvider(searchQuery.isEmpty ? medicine!.name! : searchQuery));
+    final query = searchQuery.trim().isNotEmpty ? searchQuery.trim() : medicine?.name?.trim() ?? '';
+    if (query.isEmpty) return _buildNoQuery(context);
+    final asyncInfo = ref.watch(searchInformationProvider(query));
     
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
